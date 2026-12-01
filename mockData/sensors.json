@@ -1,0 +1,117 @@
+{
+  "sensors": [
+    {
+      "id": "sample-tokyo",
+      "name": "東京",
+      "position": {
+        "longitude": 139.7671,
+        "latitude": 35.6812,
+        "height": 0
+      },
+      "range": 100000,
+      "bearing": 90,
+      "azimuthAngle": 70,
+      "elevationAngle": 35,
+      "pitch": 0,
+      "roll": 0,
+      "color": {
+        "red": 0.0,
+        "green": 0.6,
+        "blue": 1.0,
+        "alpha": 0.32
+      },
+      "showOutline": true
+    },
+    {
+      "id": "sample-nagoya",
+      "name": "名古屋",
+      "position": {
+        "longitude": 136.8815,
+        "latitude": 35.1709,
+        "height": 0
+      },
+      "range": 100000,
+      "bearing": 90,
+      "azimuthAngle": 70,
+      "elevationAngle": 35,
+      "pitch": 0,
+      "roll": 0,
+      "color": {
+        "red": 0.0,
+        "green": 0.6,
+        "blue": 1.0,
+        "alpha": 0.32
+      },
+      "showOutline": true,
+      "outlineWidth": 2
+    },
+    {
+      "id": "sample-osaka",
+      "name": "大阪",
+      "position": {
+        "longitude": 135.4959,
+        "latitude": 34.7025,
+        "height": 0
+      },
+      "range": 100000,
+      "bearing": 90,
+      "azimuthAngle": 70,
+      "elevationAngle": 35,
+      "pitch": 0,
+      "roll": 0,
+      "color": {
+        "red": 0.0,
+        "green": 0.6,
+        "blue": 1.0,
+        "alpha": 0.32
+      },
+      "showOutline": true,
+      "outlineWidth": 3
+    },
+    {
+      "id": "sample-fukuoka",
+      "name": "福岡",
+      "position": {
+        "longitude": 130.4207,
+        "latitude": 33.5902,
+        "height": 0
+      },
+      "range": 100000,
+      "bearing": 90,
+      "azimuthAngle": 70,
+      "elevationAngle": 35,
+      "pitch": 0,
+      "roll": 0,
+      "color": {
+        "red": 0.0,
+        "green": 0.6,
+        "blue": 1.0,
+        "alpha": 0.32
+      },
+      "showOutline": true,
+      "outlineWidth": 5
+    },
+    {
+      "id": "sample-aomori",
+      "name": "青森",
+      "position": {
+        "longitude": 140.7335,
+        "latitude": 40.8287,
+        "height": 0
+      },
+      "range": 100000,
+      "bearing": 90,
+      "azimuthAngle": 70,
+      "elevationAngle": 35,
+      "pitch": 0,
+      "roll": 0,
+      "color": {
+        "red": 0.0,
+        "green": 0.6,
+        "blue": 1.0,
+        "alpha": 0.32
+      },
+      "showOutline": false
+    }
+  ]
+}

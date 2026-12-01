@@ -15,7 +15,7 @@ OpenLayers（2D）と CesiumJS（3D）で、世界地図にセンサーのサン
 
 `LineString` と `MultiLineString` に対応します。座標は `[経度, 緯度, 高さ]` の順です。3Dでは高さをWGS 84楕円体からのメートルとして扱い、2Dでは経路の平面位置を描画します。
 
-経路ファイルはローカルデータとして扱います。別のフォルダーを使う場合は起動時に `-paths` で指定できます。フォルダーがない場合は経路一覧が空になり、読み込めないファイルがある場合は一覧にファイル名が表示されます。
+リポジトリには `mockData/paths/` に経路サンプルが入っています。別のフォルダーを使う場合は起動時に `-paths` で指定できます。フォルダーがない場合は経路一覧が空になり、読み込めないファイルがある場合は一覧にファイル名が表示されます。
 
 ## 起動
 
@@ -50,7 +50,7 @@ npm --prefix frontend run dev
 | レベル0のバックエンド | `webapp-tutorial` の `v0.1.0` からGoのAPI、OpenAPI定義、SQLite、世界地図を移植。契約は `schema/openapi.yaml` に置き、Swagger UIからも参照できます。 |
 | フロントエンドのAPI | OrvalでOpenAPIからFetchとTanStack Queryのクライアントを生成し、場所の操作で使用します。開発サーバー起動時とビルド時に生成します。 |
 | 背景地図 | `bmap-poc` の地図基盤を使用。両モードが `/map/world.pmtiles` から同じベクタータイルをHTTP Rangeリクエストで取得します。2Dでは直接描画し、3Dではブラウザー内で画像タイルに変換して地球儀に貼ります。元データの詳細度はズームレベル6までです。 |
-| センサー覆域 | ローカルに配置した `mockData/sensors.json` を `/map/sensors.json` で配信します。2Dは方位・水平開き角・距離から求めた扇形です。3Dは元のCesium Primitiveを移植し、高さと仰角を含む立体を表示します。 |
+| センサー覆域 | リポジトリに含まれる `mockData/sensors.json` を `/map/sensors.json` で配信します。2Dは方位・水平開き角・距離から求めた扇形です。3Dは元のCesium Primitiveを移植し、高さと仰角を含む立体を表示します。 |
 
 OpenAPI定義を変更したときは、`go generate ./src` と `npm --prefix frontend run generate:api` でGo側とフロントエンド側のコードを再生成できます。
 
