@@ -1,0 +1,7 @@
+/dist/
+/bin/
+/frontend/node_modules/
+/frontend/src/api/generated/
+/places.sqlite*
+/webapp-3d.exe
+/mockData/sensors.json

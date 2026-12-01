@@ -1,0 +1,11 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* 2D/3D 切り替えボタンと重ならないよう、OpenLayers の回転リセットボタンを下げる */
+.ol-rotate {
+  top: 56px;
+}

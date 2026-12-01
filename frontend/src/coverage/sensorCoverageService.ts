@@ -1,0 +1,203 @@
+// ============================================================
+// センサ覆域JSON検証（Electron非依存）
+//
+// 【役割】
+//   ユーザーが読み込んだJSONを、Cesium描画層が扱いやすい
+//   SensorCoverageConfig[] に検証・整形する。
+// ============================================================
+
+export interface SensorPosition {
+  longitude: number;
+  latitude: number;
+  height: number;
+}
+
+export interface SensorCoverageColor {
+  red: number;
+  green: number;
+  blue: number;
+  alpha: number;
+}
+
+export interface SensorCoverageConfig {
+  id: string;
+  name?: string;
+  position: SensorPosition;
+  range: number;
+  bearing: number;
+  azimuthAngle: number;
+  elevationAngle: number;
+  pitch: number;
+  roll: number;
+  color: SensorCoverageColor;
+  showOutline: boolean;
+}
+
+export interface SensorCoverageJson {
+  sensors: SensorCoverageConfig[];
+}
+
+export class SensorCoverageValidationError extends Error {
+  readonly detail?: unknown;
+
+  constructor(message: string, detail?: unknown) {
+    super(message);
+    this.name = 'SensorCoverageValidationError';
+    this.detail = detail;
+  }
+}
+
+const DEFAULT_COLOR: SensorCoverageColor = {
+  red: 0.0,
+  green: 0.6,
+  blue: 1.0,
+  alpha: 0.35,
+};
+
+export function parseSensorCoverageJson(text: string): SensorCoverageJson {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    throw new SensorCoverageValidationError('JSONの形式が不正です。', e);
+  }
+  return validateSensorCoverageJson(raw);
+}
+
+export function validateSensorCoverageJson(data: unknown): SensorCoverageJson {
+  if (!isRecord(data) || !Array.isArray(data['sensors'])) {
+    throw new SensorCoverageValidationError('sensors 配列が含まれていません。');
+  }
+
+  const sensors: SensorCoverageConfig[] = [];
+  const ids = new Set<string>();
+
+  for (const [index, value] of data['sensors'].entries()) {
+    const sensor = validateSensor(value, index);
+    if (ids.has(sensor.id)) {
+      throw new SensorCoverageValidationError(`sensors[${index}].id が重複しています: ${sensor.id}`);
+    }
+    ids.add(sensor.id);
+    sensors.push(sensor);
+  }
+
+  return { sensors };
+}
+
+function validateSensor(value: unknown, index: number): SensorCoverageConfig {
+  if (!isRecord(value)) {
+    throw new SensorCoverageValidationError(`sensors[${index}] がオブジェクトではありません。`);
+  }
+
+  const id = readString(value, 'id', index);
+  const position = readPosition(value['position'], index);
+  const range = readPositiveNumber(value, 'range', index);
+  const bearing = readFiniteNumber(value, 'bearing', index);
+  const azimuthAngle = readAngle(value, 'azimuthAngle', index, 0, 360);
+  const elevationAngle = readAngle(value, 'elevationAngle', index, 0, 180);
+  const pitch = readOptionalNumber(value, 'pitch', 0);
+  const roll = readOptionalNumber(value, 'roll', 0);
+  const color = readColor(value['color']);
+  const showOutline = typeof value['showOutline'] === 'boolean' ? value['showOutline'] : true;
+  const name = typeof value['name'] === 'string' ? value['name'] : undefined;
+
+  return {
+    id,
+    ...(name ? { name } : {}),
+    position,
+    range,
+    bearing,
+    azimuthAngle,
+    elevationAngle,
+    pitch,
+    roll,
+    color,
+    showOutline,
+  };
+}
+
+function readPosition(value: unknown, index: number): SensorPosition {
+  if (!isRecord(value)) {
+    throw new SensorCoverageValidationError(`sensors[${index}].position が不正です。`);
+  }
+
+  const longitude = readFiniteNumber(value, 'longitude', index, 'position');
+  const latitude = readFiniteNumber(value, 'latitude', index, 'position');
+  const height = readFiniteNumber(value, 'height', index, 'position');
+
+  if (longitude < -180 || longitude > 180) {
+    throw new SensorCoverageValidationError(`sensors[${index}].position.longitude は -180〜180 の範囲で指定してください。`);
+  }
+  if (latitude < -90 || latitude > 90) {
+    throw new SensorCoverageValidationError(`sensors[${index}].position.latitude は -90〜90 の範囲で指定してください。`);
+  }
+
+  return { longitude, latitude, height };
+}
+
+function readColor(value: unknown): SensorCoverageColor {
+  if (!isRecord(value)) return DEFAULT_COLOR;
+  return {
+    red: clamp01(readOptionalNumber(value, 'red', DEFAULT_COLOR.red)),
+    green: clamp01(readOptionalNumber(value, 'green', DEFAULT_COLOR.green)),
+    blue: clamp01(readOptionalNumber(value, 'blue', DEFAULT_COLOR.blue)),
+    alpha: clamp01(readOptionalNumber(value, 'alpha', DEFAULT_COLOR.alpha)),
+  };
+}
+
+function readString(value: Record<string, unknown>, key: string, index: number): string {
+  const raw = value[key];
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new SensorCoverageValidationError(`sensors[${index}].${key} は空でない文字列で指定してください。`);
+  }
+  return raw;
+}
+
+function readPositiveNumber(value: Record<string, unknown>, key: string, index: number): number {
+  const number = readFiniteNumber(value, key, index);
+  if (number <= 0) {
+    throw new SensorCoverageValidationError(`sensors[${index}].${key} は 0 より大きい数値で指定してください。`);
+  }
+  return number;
+}
+
+function readAngle(
+  value: Record<string, unknown>,
+  key: string,
+  index: number,
+  minExclusive: number,
+  maxInclusive: number
+): number {
+  const number = readFiniteNumber(value, key, index);
+  if (number <= minExclusive || number > maxInclusive) {
+    throw new SensorCoverageValidationError(`sensors[${index}].${key} は ${minExclusive} より大きく ${maxInclusive} 以下で指定してください。`);
+  }
+  return number;
+}
+
+function readFiniteNumber(
+  value: Record<string, unknown>,
+  key: string,
+  index: number,
+  parent?: string
+): number {
+  const raw = value[key];
+  const label = parent ? `${parent}.${key}` : key;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    throw new SensorCoverageValidationError(`sensors[${index}].${label} は有限の数値で指定してください。`);
+  }
+  return raw;
+}
+
+function readOptionalNumber(value: Record<string, unknown>, key: string, fallback: number): number {
+  const raw = value[key];
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : fallback;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
+}

@@ -1,0 +1,173 @@
+/*
+ * 地図部品の最小限のスタイル。クラス名は maps- で始める。
+ * 見た目は使う側で CSS 変数を上書きして調整する。
+ */
+.maps-root {
+  --maps-popup-bg: #ffffff;
+  --maps-popup-color: #212121;
+  --maps-popup-muted: #616161;
+  --maps-popup-radius: 4px;
+  --maps-popup-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  --maps-popup-font: inherit;
+  /* 右クリックのメニュー（背景・文字・角・影・字体は --maps-popup-* を使う） */
+  --maps-menu-hover: #f0f0f0;
+  --maps-menu-disabled: #9e9e9e;
+  --maps-menu-divider: #e0e0e0;
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.maps-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #757575;
+  font-size: 14px;
+}
+
+.maps-warning {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  left: 50%;
+  width: max-content;
+  max-width: 80%;
+  margin: 0;
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #e0bb78;
+  border-radius: 6px;
+  background: #fff5de;
+  color: #684507;
+}
+
+/* 吹き出しの位置（クリック位置の上に出す） */
+.maps-popup-anchor {
+  position: absolute;
+  z-index: 10;
+  transform: translate(-50%, calc(-100% - 14px));
+  cursor: pointer;
+}
+
+.maps-popup {
+  max-width: 240px;
+  padding: 8px 12px;
+  border-radius: var(--maps-popup-radius);
+  background: var(--maps-popup-bg);
+  box-shadow: var(--maps-popup-shadow);
+  color: var(--maps-popup-color);
+  font-family: var(--maps-popup-font);
+  line-height: 1.5;
+}
+
+.maps-popup-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.maps-popup-description {
+  font-size: 12px;
+  color: var(--maps-popup-muted);
+}
+
+/* 右クリックのメニュー（右クリックした位置の右下に出す。地図の端では左・上に出す） */
+.maps-menu-anchor {
+  position: absolute;
+  z-index: 15;
+}
+
+.maps-menu {
+  min-width: 200px;
+  padding: 4px 0;
+  border-radius: var(--maps-popup-radius);
+  background: var(--maps-popup-bg);
+  box-shadow: var(--maps-popup-shadow);
+  color: var(--maps-popup-color);
+  font-family: var(--maps-popup-font);
+  font-size: 14px;
+}
+
+.maps-menu-header {
+  padding: 6px 16px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--maps-popup-muted);
+}
+
+.maps-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.maps-menu-item:hover:not(:disabled),
+.maps-menu-item:focus-visible {
+  background: var(--maps-menu-hover);
+  outline: none;
+}
+
+.maps-menu-item:disabled {
+  color: var(--maps-menu-disabled);
+  cursor: default;
+}
+
+.maps-menu-coords {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.maps-menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--maps-menu-divider);
+}
+
+/* 緯度・経度をコピーしたときの通知（地図の上端の中央） */
+.maps-notice-anchor {
+  position: absolute;
+  z-index: 15;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.maps-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--maps-popup-radius);
+  background: rgb(33 33 33 / 90%);
+  color: #ffffff;
+  font-family: var(--maps-popup-font);
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+.maps-notice-text {
+  font-weight: 600;
+  user-select: all;
+}
+
+.maps-notice-close {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
