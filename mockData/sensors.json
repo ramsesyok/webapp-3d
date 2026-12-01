@@ -11,8 +11,8 @@
       "range": 100000,
       "bearing": 90,
       "azimuthAngle": 70,
-      "elevationAngle": 35,
-      "pitch": 0,
+      "elevationAngle": 15,
+      "pitch": 30,
       "roll": 0,
       "color": {
         "red": 0.0,
@@ -33,8 +33,8 @@
       "range": 100000,
       "bearing": 90,
       "azimuthAngle": 70,
-      "elevationAngle": 35,
-      "pitch": 0,
+      "elevationAngle": 5,
+      "pitch": 10,
       "roll": 0,
       "color": {
         "red": 0.0,
@@ -56,8 +56,8 @@
       "range": 100000,
       "bearing": 90,
       "azimuthAngle": 70,
-      "elevationAngle": 35,
-      "pitch": 0,
+      "elevationAngle": 12,
+      "pitch": 8,
       "roll": 0,
       "color": {
         "red": 0.0,
@@ -79,14 +79,14 @@
       "range": 100000,
       "bearing": 90,
       "azimuthAngle": 70,
-      "elevationAngle": 35,
-      "pitch": 0,
+      "elevationAngle": 15,
+      "pitch": 10,
       "roll": 0,
       "color": {
         "red": 0.0,
         "green": 0.6,
         "blue": 1.0,
-        "alpha": 0.32
+        "alpha": 0.02
       },
       "showOutline": true,
       "outlineWidth": 5
@@ -102,8 +102,8 @@
       "range": 100000,
       "bearing": 90,
       "azimuthAngle": 70,
-      "elevationAngle": 35,
-      "pitch": 0,
+      "elevationAngle": 10,
+      "pitch": 10,
       "roll": 0,
       "color": {
         "red": 0.0,
