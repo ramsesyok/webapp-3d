@@ -43,7 +43,8 @@ export interface MapFeatureProperties {
 
 /**
  * 地物の集まり。座標は [経度, 緯度, 高さ?]。高さ（地表からの m）は 3D でのみ使い、
- * 線はその高さで描き、多角形は上面をその高さに置いて地表まで立ち上げる。高さがすべて 0 か省略のときは地表に貼り付ける
+ * 線は指定した高さで描き、高さをすべて省略した線は地表に貼り付ける。
+ * 多角形は上面をその高さに置いて地表まで立ち上げる。高さがすべて 0 か省略の多角形は地表に貼り付ける。
  */
 export type MapFeatureCollection = FeatureCollection<Geometry, MapFeatureProperties>;
 

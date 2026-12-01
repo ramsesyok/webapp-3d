@@ -175,13 +175,13 @@ function addGeometry(
           continue;
         }
         // 高さを持つ線は各点の高さで描き、持たない線は地表に貼り付ける
-        const raised = hasHeight(line);
+        const hasAltitude = line.some((position) => position[2] !== undefined);
         add({
           polyline: {
             positions: toCartesians(line),
             width: s.strokeWidth,
             material: stroke,
-            clampToGround: !raised,
+            clampToGround: !hasAltitude,
           },
         });
       }

@@ -13,6 +13,7 @@
 // ============================================================
 
 import {
+  ArcType,
   BoundingSphere,
   Cartesian3,
   Color,
@@ -24,6 +25,8 @@ import {
   GeometryInstance,
   Matrix4,
   PerInstanceColorAppearance,
+  PolylineColorAppearance,
+  PolylineGeometry,
   Primitive,
   PrimitiveType,
   Scene,
@@ -45,7 +48,6 @@ interface MeshBuildResult {
   positions: Cartesian3[];
   flatPositions: Float64Array;
   triangleIndices: Uint32Array;
-  lineIndices: Uint32Array;
 }
 
 const DEFAULT_AZIMUTH_SEGMENTS = 24;
@@ -86,7 +88,7 @@ export class SensorCoveragePrimitive {
     const mesh = this.buildMesh(sensor);
     const color = new Color(sensor.color.red, sensor.color.green, sensor.color.blue, sensor.color.alpha);
 
-    const solidGeometry = this.createGeometry(mesh.flatPositions, mesh.triangleIndices, PrimitiveType.TRIANGLES, mesh.positions);
+    const solidGeometry = this.createGeometry(mesh.flatPositions, mesh.triangleIndices, mesh.positions);
     const solidInstance = new GeometryInstance({
       geometry: solidGeometry,
       id: sensor.id,
@@ -110,21 +112,25 @@ export class SensorCoveragePrimitive {
 
     let outline: Primitive | undefined;
     if (sensor.showOutline) {
-      const outlineColor = new Color(color.red, color.green, color.blue, Math.min(1, color.alpha + 0.45));
-      const outlineGeometry = this.createGeometry(mesh.flatPositions, mesh.lineIndices, PrimitiveType.LINES, mesh.positions);
-      const outlineInstance = new GeometryInstance({
-        geometry: outlineGeometry,
-        id: `${sensor.id}:outline`,
+      const rgba = sensor.outlineColor;
+      const outlineColor = rgba
+        ? new Color(rgba.red, rgba.green, rgba.blue, rgba.alpha)
+        : color.withAlpha(Math.min(1, color.alpha + 0.45));
+      // ポリラインで画面上の線幅を指定し、各頂点は覆域のメッシュに合わせる。
+      const geometryInstances = this.buildOutlinePaths(mesh.positions).map((positions) => new GeometryInstance({
+        geometry: new PolylineGeometry({
+          positions,
+          arcType: ArcType.NONE,
+          width: sensor.outlineWidth ?? 1,
+          vertexFormat: PolylineColorAppearance.VERTEX_FORMAT,
+        }),
         attributes: {
           color: ColorGeometryInstanceAttribute.fromColor(outlineColor),
         },
-      });
+      }));
       outline = new Primitive({
-        geometryInstances: outlineInstance,
-        appearance: new PerInstanceColorAppearance({
-          flat: true,
-          translucent: outlineColor.alpha < 1,
-        }),
+        geometryInstances,
+        appearance: new PolylineColorAppearance({ translucent: outlineColor.alpha < 1 }),
         asynchronous: false,
         allowPicking: false,
       });
@@ -189,13 +195,11 @@ export class SensorCoveragePrimitive {
     }
 
     const triangleIndices = this.buildTriangleIndices();
-    const lineIndices = this.buildLineIndices();
 
     return {
       positions,
       flatPositions: new Float64Array(flatPositions),
       triangleIndices: new Uint32Array(triangleIndices),
-      lineIndices: new Uint32Array(lineIndices),
     };
   }
 
@@ -256,35 +260,30 @@ export class SensorCoveragePrimitive {
     return indices;
   }
 
-  private buildLineIndices(): number[] {
-    const indices: number[] = [];
+  private buildOutlinePaths(positions: Cartesian3[]): Cartesian3[][] {
+    const paths: Cartesian3[][] = [];
 
     for (let azIndex = 0; azIndex <= this.azimuthSegments; azIndex += 1) {
-      for (let elIndex = 0; elIndex < this.elevationSegments; elIndex += 1) {
-        indices.push(this.gridIndex(azIndex, elIndex), this.gridIndex(azIndex, elIndex + 1));
-      }
+      paths.push(Array.from({ length: this.elevationSegments + 1 },
+        (_, elIndex) => positions[this.gridIndex(azIndex, elIndex)]));
     }
 
     for (let elIndex = 0; elIndex <= this.elevationSegments; elIndex += 1) {
-      for (let azIndex = 0; azIndex < this.azimuthSegments; azIndex += 1) {
-        indices.push(this.gridIndex(azIndex, elIndex), this.gridIndex(azIndex + 1, elIndex));
-      }
+      paths.push(Array.from({ length: this.azimuthSegments + 1 },
+        (_, azIndex) => positions[this.gridIndex(azIndex, elIndex)]));
     }
 
-    indices.push(
-      0, this.gridIndex(0, 0),
-      0, this.gridIndex(0, this.elevationSegments),
-      0, this.gridIndex(this.azimuthSegments, 0),
-      0, this.gridIndex(this.azimuthSegments, this.elevationSegments)
-    );
-
-    return indices;
+    for (const azIndex of [0, this.azimuthSegments]) {
+      for (const elIndex of [0, this.elevationSegments]) {
+        paths.push([positions[0], positions[this.gridIndex(azIndex, elIndex)]]);
+      }
+    }
+    return paths;
   }
 
   private createGeometry(
     positions: Float64Array,
     indices: Uint32Array,
-    primitiveType: PrimitiveType,
     boundingPositions: Cartesian3[]
   ): Geometry {
     const attributes = new GeometryAttributes();
@@ -297,7 +296,7 @@ export class SensorCoveragePrimitive {
     return new Geometry({
       attributes,
       indices,
-      primitiveType,
+      primitiveType: PrimitiveType.TRIANGLES,
       boundingSphere: BoundingSphere.fromPoints(boundingPositions),
     });
   }

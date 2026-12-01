@@ -31,6 +31,8 @@ export interface SensorCoverageConfig {
   roll: number;
   color: SensorCoverageColor;
   showOutline: boolean;
+  outlineWidth?: number;
+  outlineColor?: SensorCoverageColor;
 }
 
 export interface SensorCoverageJson {
@@ -99,6 +101,11 @@ function validateSensor(value: unknown, index: number): SensorCoverageConfig {
   const roll = readOptionalNumber(value, 'roll', 0);
   const color = readColor(value['color']);
   const showOutline = typeof value['showOutline'] === 'boolean' ? value['showOutline'] : true;
+  const outlineWidth = value['outlineWidth'] === undefined ? undefined : readFiniteNumber(value, 'outlineWidth', index);
+  if (outlineWidth !== undefined && outlineWidth < 1) {
+    throw new SensorCoverageValidationError(`sensors[${index}].outlineWidth は 1 以上の数値で指定してください。`);
+  }
+  const outlineColor = readOutlineColor(value['outlineColor'], index);
   const name = typeof value['name'] === 'string' ? value['name'] : undefined;
 
   return {
@@ -113,6 +120,8 @@ function validateSensor(value: unknown, index: number): SensorCoverageConfig {
     roll,
     color,
     showOutline,
+    ...(outlineWidth === undefined ? {} : { outlineWidth }),
+    ...(outlineColor === undefined ? {} : { outlineColor }),
   };
 }
 
@@ -143,6 +152,23 @@ function readColor(value: unknown): SensorCoverageColor {
     blue: clamp01(readOptionalNumber(value, 'blue', DEFAULT_COLOR.blue)),
     alpha: clamp01(readOptionalNumber(value, 'alpha', DEFAULT_COLOR.alpha)),
   };
+}
+
+function readOutlineColor(value: unknown, index: number): SensorCoverageColor | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    throw new SensorCoverageValidationError(`sensors[${index}].outlineColor は色のオブジェクトで指定してください。`);
+  }
+  const color = {
+    red: readFiniteNumber(value, 'red', index, 'outlineColor'),
+    green: readFiniteNumber(value, 'green', index, 'outlineColor'),
+    blue: readFiniteNumber(value, 'blue', index, 'outlineColor'),
+    alpha: value['alpha'] === undefined ? 1 : readFiniteNumber(value, 'alpha', index, 'outlineColor'),
+  };
+  if (Object.values(color).some((channel) => channel < 0 || channel > 1)) {
+    throw new SensorCoverageValidationError(`sensors[${index}].outlineColor の各成分は 0〜1 で指定してください。`);
+  }
+  return color;
 }
 
 function readString(value: Record<string, unknown>, key: string, index: number): string {

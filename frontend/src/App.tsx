@@ -5,6 +5,7 @@ import {
 import CodeIcon from '@mui/icons-material/Code';
 import PlaceIcon from '@mui/icons-material/Place';
 import RadarIcon from '@mui/icons-material/Radar';
+import RouteIcon from '@mui/icons-material/Route';
 import { useNavigationType, useSearchParams } from 'react-router';
 import { usePlace, usePlaceMutations, usePlaces } from './api/use-places';
 import { CoverageLayer } from './coverage/CoverageLayer';
@@ -17,6 +18,9 @@ import { PlaceEditor } from './PlaceEditor';
 import { PlaceLayer } from './PlaceLayer';
 import { PlaceListPanel } from './PlaceListPanel';
 import { PlacePickPanel } from './PlacePickPanel';
+import { RouteLayer } from './paths/RouteLayer';
+import { RoutePanel } from './paths/RoutePanel';
+import { useRouteFiles, type RouteFile } from './paths/routeFiles';
 import { getAddedCandidateIds, placeCandidates } from './placeCandidates';
 import { errorMessage, getSearchFilters, getSelectedId, type Place, type PlaceInput, type PlaceSummary, type SearchFilters } from './places';
 import { AppShell, useDesktopPanels } from './shell/AppShell';
@@ -26,7 +30,13 @@ import { usePlaceEditor } from './usePlaceEditor';
 
 const emptyPlaces: PlaceSummary[] = [];
 const emptySensors: SensorCoverageConfig[] = [];
-type Screen = 'places' | 'coverage';
+const emptyRouteFiles: RouteFile[] = [];
+const screenLabels = {
+  places: { subtitle: '場所の管理', list: '場所一覧' },
+  coverage: { subtitle: 'センサー覆域', list: 'センサー一覧' },
+  routes: { subtitle: '経路', list: '経路一覧' },
+};
+type Screen = keyof typeof screenLabels;
 type Picker = { ids: string[]; activeId?: string; showMap: boolean; error: string };
 type Notice = { severity: 'success' | 'error'; message: string };
 
@@ -64,6 +74,7 @@ function MapWorkspace() {
   const detail = usePlace(selectedId);
   const mutations = usePlaceMutations();
   const sensorQuery = useSensors();
+  const routeQuery = useRouteFiles();
   const sensors = sensorQuery.data ?? emptySensors;
   const places = list.data ?? emptyPlaces;
   const allPlaces = usePlaces({}, picker !== undefined);
@@ -233,7 +244,7 @@ function MapWorkspace() {
   ) : null;
 
   return (
-    <AppShell title="覆域マップ" subtitle={screen === 'places' ? '場所の管理' : 'センサー覆域'}
+    <AppShell title="覆域マップ" subtitle={screenLabels[screen].subtitle}
       sidebarOpen={sidebarOpen} onSidebarOpenChange={setSidebarOpen}
       sidebar={
         <>
@@ -243,6 +254,9 @@ function MapWorkspace() {
             </ListItemButton>
             <ListItemButton selected={screen === 'coverage'} disabled={busy} onClick={() => changeScreen('coverage')}>
               <ListItemIcon><RadarIcon /></ListItemIcon><ListItemText primary="センサー覆域" />
+            </ListItemButton>
+            <ListItemButton selected={screen === 'routes'} disabled={busy} onClick={() => changeScreen('routes')}>
+              <ListItemIcon><RouteIcon /></ListItemIcon><ListItemText primary="経路" />
             </ListItemButton>
           </List>
           <Divider />
@@ -258,8 +272,10 @@ function MapWorkspace() {
           onSearch={applySearch} onSelect={selectFromList} onDetails={showDetails}
           onAdd={() => { setDetailsOpen(false); writeSelection(); editor.startAdd(); }}
           onPick={startCandidates} onEdit={startEdit} onDelete={remove} />
-      ) : <SensorPanel query={sensorQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />}
-      itemPanelLabel={screen === 'places' ? '場所一覧' : 'センサー一覧'}
+      ) : screen === 'coverage' ? (
+        <SensorPanel query={sensorQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />
+      ) : <RoutePanel query={routeQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />}
+      itemPanelLabel={screenLabels[screen].list}
       itemPanelOpen={itemsOpen} onItemPanelOpenChange={setItemsOpen}
       settingsPanel={settings}
       hidePanels={editor.placing || showPickMap}
@@ -267,6 +283,7 @@ function MapWorkspace() {
         <>
           <MapCanvas sensors={sensors}>
             <CoverageLayer sensors={sensors} />
+            <RouteLayer files={routeQuery.data?.routeFiles ?? emptyRouteFiles} />
             <PlaceLayer places={places} selectedId={selectedId} editor={editor} picking={picker !== undefined}
               picked={picked} added={added} activeId={picker?.activeId}
               onSelect={(id) => { if (!busy) writeSelection(id); }}

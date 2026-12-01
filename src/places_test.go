@@ -16,7 +16,7 @@ func TestCreateRejectsUnicodeWhitespaceName(t *testing.T) {
 	}
 	defer db.Close()
 
-	handler, err := newHandler(db, fstest.MapFS{}, "")
+	handler, err := newHandler(db, fstest.MapFS{}, "", fstest.MapFS{})
 	if err != nil {
 		t.Fatal(err)
 	}

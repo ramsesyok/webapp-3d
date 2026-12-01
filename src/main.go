@@ -28,6 +28,7 @@ func main() {
 	dbPath := flag.String("db", "places.sqlite", "SQLite database file")
 	dist := flag.String("dist", "dist", "SPA build directory")
 	sensorsPath := flag.String("sensors", "mockData/sensors.json", "Optional sensor coverage JSON file")
+	pathsDir := flag.String("paths", "mockData/paths", "Directory containing GeoJSON route files")
 	flag.Parse()
 	if *port < 1 || *port > 65535 {
 		log.Fatal("port must be between 1 and 65535")
@@ -39,7 +40,7 @@ func main() {
 	}
 	defer db.Close()
 
-	handler, err := newHandler(db, os.DirFS(*dist), *sensorsPath)
+	handler, err := newHandler(db, os.DirFS(*dist), *sensorsPath, os.DirFS(*pathsDir))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func main() {
 	log.Fatal(server.ListenAndServe())
 }
 
-func newHandler(db *sql.DB, dist fs.FS, sensorsPath string) (http.Handler, error) {
+func newHandler(db *sql.DB, dist fs.FS, sensorsPath string, paths fs.FS) (http.Handler, error) {
 	spec, err := openapi3.NewLoader().LoadFromData(assets.OpenAPI)
 	if err != nil {
 		return nil, fmt.Errorf("load OpenAPI: %w", err)
@@ -78,6 +79,7 @@ func newHandler(db *sql.DB, dist fs.FS, sensorsPath string) (http.Handler, error
 	mux.Handle("/api/", apiRoutes)
 	mux.Handle("/api", apiRoutes)
 	mux.Handle("/map/", http.NotFoundHandler())
+	mux.HandleFunc("GET /map/paths.json", servePathFiles(paths))
 	mux.HandleFunc("GET /map/world.pmtiles", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		http.ServeContent(w, r, "world.pmtiles", time.Time{}, bytes.NewReader(assets.WorldMap))

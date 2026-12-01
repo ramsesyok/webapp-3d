@@ -26,6 +26,12 @@ export function sensorColor(sensor: SensorCoverageConfig) {
   return `rgb(${Math.round(red * 255)}, ${Math.round(green * 255)}, ${Math.round(blue * 255)})`;
 }
 
+function outlineColor(sensor: SensorCoverageConfig) {
+  if (!sensor.outlineColor) return sensorColor(sensor);
+  const { red, green, blue, alpha } = sensor.outlineColor;
+  return `rgba(${Math.round(red * 255)}, ${Math.round(green * 255)}, ${Math.round(blue * 255)}, ${alpha})`;
+}
+
 export function CoverageLayer({ sensors }: { sensors: readonly SensorCoverageConfig[] }) {
   const layers = useMemo<MapLayer[]>(() => {
     if (sensors.length === 0) return [];
@@ -41,8 +47,8 @@ export function CoverageLayer({ sensors }: { sensors: readonly SensorCoverageCon
             name: sensor.name ?? sensor.id,
             fill: sensorColor(sensor),
             'fill-opacity': sensor.color.alpha,
-            stroke: sensorColor(sensor),
-            'stroke-width': sensor.showOutline ? 1.5 : 0,
+            stroke: outlineColor(sensor),
+            'stroke-width': sensor.showOutline ? (sensor.outlineWidth ?? 1.5) : 0,
           },
         })),
       },
