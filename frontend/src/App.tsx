@@ -13,15 +13,15 @@ import { CoverageLayer } from './coverage/CoverageLayer';
 import { SensorPanel } from './coverage/SensorPanel';
 import type { SensorCoverageConfig } from './coverage/sensorCoverageService';
 import { useSensors } from './coverage/useSensors';
+import { FlightPathLayer } from './flightpath/FlightPathLayer';
+import { FlightPathPanel } from './flightpath/FlightPathPanel';
+import { useFlightPaths } from './flightpath/useFlightPaths';
 import { MapCanvas, MapContextMenuLayer, MapProvider, useMap, useMapContextMenu, type MapView } from './maps';
 import { PlaceDetails } from './PlaceDetails';
 import { PlaceEditor } from './PlaceEditor';
 import { PlaceLayer } from './PlaceLayer';
 import { PlaceListPanel } from './PlaceListPanel';
 import { PlacePickPanel } from './PlacePickPanel';
-import { RouteLayer } from './paths/RouteLayer';
-import { RoutePanel } from './paths/RoutePanel';
-import { useRouteFiles, type RouteFile } from './paths/routeFiles';
 import { getAddedCandidateIds, placeCandidates } from './placeCandidates';
 import { errorMessage, getSearchFilters, getSelectedId, type Place, type PlaceInput, type PlaceSummary, type SearchFilters } from './places';
 import { AppShell, useDesktopPanels } from './shell/AppShell';
@@ -32,7 +32,6 @@ import { useTabViewSync } from './viewSync/useTabViewSync';
 
 const emptyPlaces: PlaceSummary[] = [];
 const emptySensors: SensorCoverageConfig[] = [];
-const emptyRouteFiles: RouteFile[] = [];
 const screenLabels = {
   places: { subtitle: '場所の管理', list: '場所一覧' },
   coverage: { subtitle: 'センサー覆域', list: 'センサー一覧' },
@@ -77,7 +76,7 @@ function MapWorkspace() {
   const detail = usePlace(selectedId);
   const mutations = usePlaceMutations();
   const sensorQuery = useSensors();
-  const routeQuery = useRouteFiles();
+  const { query: flightPathQuery, paths: flightPaths } = useFlightPaths();
   const sensors = sensorQuery.data ?? emptySensors;
   const places = list.data ?? emptyPlaces;
   const allPlaces = usePlaces({}, picker !== undefined);
@@ -277,16 +276,16 @@ function MapWorkspace() {
           onPick={startCandidates} onEdit={startEdit} onDelete={remove} />
       ) : screen === 'coverage' ? (
         <SensorPanel query={sensorQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />
-      ) : <RoutePanel query={routeQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />}
+      ) : <FlightPathPanel query={flightPathQuery} onSelect={() => { if (!desktop) setItemsOpen(false); }} />}
       itemPanelLabel={screenLabels[screen].list}
       itemPanelOpen={itemsOpen} onItemPanelOpenChange={setItemsOpen}
       settingsPanel={settings}
       hidePanels={editor.placing || showPickMap}
       map={
         <>
-          <MapCanvas sensors={sensors} onViewHandleChange={viewSync.registerMap}>
+          <MapCanvas sensors={sensors} flightPaths={flightPaths} onViewHandleChange={viewSync.registerMap}>
             <CoverageLayer sensors={sensors} />
-            <RouteLayer files={routeQuery.data?.routeFiles ?? emptyRouteFiles} />
+            <FlightPathLayer paths={flightPaths} />
             <PlaceLayer places={places} selectedId={selectedId} editor={editor} picking={picker !== undefined}
               picked={picked} added={added} activeId={picker?.activeId}
               onSelect={(id) => { if (!busy) writeSelection(id); }}

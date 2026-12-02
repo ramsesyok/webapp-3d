@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import type { Feature, LineString } from 'geojson';
 import { z } from 'zod';
+import type { FlightPath } from './StaticFlightPath';
 
-type RouteFeature = Feature<LineString, { name: string; stroke: string; 'stroke-width': number }>;
-export type RouteFile = { name: string; routes: RouteFeature[] };
+type FlightPathFile = { name: string; paths: FlightPath[] };
 
 const colors = ['#6636b3', '#0d6770', '#ad4320', '#24529f'];
 const longitude = z.number().min(-180).max(180);
@@ -15,8 +13,8 @@ const collection = z.object({
   unreadable: z.array(z.string()),
 });
 
-function readRoutes(value: unknown, fileName: string, stroke: string): { routes: RouteFeature[]; invalid: boolean } {
-  const routes: RouteFeature[] = [];
+function readPaths(value: unknown, fileName: string, color: string): { paths: FlightPath[]; invalid: boolean } {
+  const paths: FlightPath[] = [];
   let invalid = false;
 
   function appendLine(coordinates: unknown, name: string) {
@@ -25,11 +23,7 @@ function readRoutes(value: unknown, fileName: string, stroke: string): { routes:
       invalid = true;
       return;
     }
-    routes.push({
-      type: 'Feature',
-      geometry: { type: 'LineString', coordinates: parsed.data },
-      properties: { name, stroke, 'stroke-width': 3 },
-    });
+    paths.push({ name, positions: parsed.data, color, width: 3 });
   }
 
   function visit(node: unknown, name: string): void {
@@ -61,23 +55,16 @@ function readRoutes(value: unknown, fileName: string, stroke: string): { routes:
   }
 
   visit(value, fileName);
-  return { routes, invalid };
+  return { paths, invalid };
 }
 
-export function useRouteFiles() {
-  return useQuery({
-    queryKey: ['route-files'],
-    queryFn: async ({ signal }) => {
-      const response = await fetch('/map/paths.json', { signal, cache: 'no-cache' });
-      if (!response.ok) throw new Error('経路ファイルを取得できませんでした。');
-      const { files, unreadable } = collection.parse(await response.json());
-      const routeFiles: RouteFile[] = [];
-      files.forEach(({ name, geojson }, index) => {
-        const { routes, invalid } = readRoutes(geojson, name, colors[index % colors.length]);
-        if (invalid || routes.length === 0) unreadable.push(name);
-        if (routes.length) routeFiles.push({ name, routes });
-      });
-      return { routeFiles, unreadable };
-    },
+export function parseFlightPathFiles(data: unknown) {
+  const { files, unreadable } = collection.parse(data);
+  const pathFiles: FlightPathFile[] = [];
+  files.forEach(({ name, geojson }, index) => {
+    const { paths, invalid } = readPaths(geojson, name, colors[index % colors.length]);
+    if (invalid || paths.length === 0) unreadable.push(name);
+    if (paths.length) pathFiles.push({ name, paths });
   });
+  return { files: pathFiles, unreadable };
 }
