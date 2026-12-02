@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Button, Divider, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Snackbar,
+  Alert, Button, Divider, List, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Snackbar, Stack,
 } from '@mui/material';
 import CodeIcon from '@mui/icons-material/Code';
 import PlaceIcon from '@mui/icons-material/Place';
 import RadarIcon from '@mui/icons-material/Radar';
 import RouteIcon from '@mui/icons-material/Route';
+import SyncIcon from '@mui/icons-material/Sync';
 import { useNavigationType, useSearchParams } from 'react-router';
 import { usePlace, usePlaceMutations, usePlaces } from './api/use-places';
 import { CoverageLayer } from './coverage/CoverageLayer';
@@ -27,6 +28,7 @@ import { AppShell, useDesktopPanels } from './shell/AppShell';
 import { MapHint, MeasureHint, UndoSnackbar } from './shell/MapHint';
 import { MapModeToggle } from './shell/MapModeToggle';
 import { usePlaceEditor } from './usePlaceEditor';
+import { useTabViewSync } from './viewSync/useTabViewSync';
 
 const emptyPlaces: PlaceSummary[] = [];
 const emptySensors: SensorCoverageConfig[] = [];
@@ -55,6 +57,7 @@ export function App() {
 
 function MapWorkspace() {
   const { focus } = useMap();
+  const viewSync = useTabViewSync();
   const desktop = useDesktopPanels();
   const [sidebarOpen, setSidebarOpen] = useState(desktop);
   const [itemsOpen, setItemsOpen] = useState(false);
@@ -281,7 +284,7 @@ function MapWorkspace() {
       hidePanels={editor.placing || showPickMap}
       map={
         <>
-          <MapCanvas sensors={sensors}>
+          <MapCanvas sensors={sensors} onViewHandleChange={viewSync.registerMap}>
             <CoverageLayer sensors={sensors} />
             <RouteLayer files={routeQuery.data?.routeFiles ?? emptyRouteFiles} />
             <PlaceLayer places={places} selectedId={selectedId} editor={editor} picking={picker !== undefined}
@@ -290,7 +293,15 @@ function MapWorkspace() {
               onDetails={showDetails} onPick={toggleCandidate} />
             <MapContextMenuLayer contextMenu={contextMenu} />
           </MapCanvas>
-          <MapModeToggle placing={editor.placing} sx={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }} />
+          <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 10, right: 10, zIndex: 10 }}>
+            <MapModeToggle placing={editor.placing} />
+            <Button variant="contained" size="small" startIcon={<SyncIcon />} disabled={!viewSync.supported}
+              onClick={() => setNotice(viewSync.sendView()
+                ? { severity: 'success', message: '視点を送信しました。' }
+                : { severity: 'error', message: '地図の読み込みが完了してから押してください。' })}>
+              視点を同期
+            </Button>
+          </Stack>
           <MeasureHint contextMenu={contextMenu} />
           {editor.placing && (
             <MapHint actions={<Button size="small" onClick={editor.stopPlacing}>指定を終了</Button>}>

@@ -41,6 +41,7 @@ export interface BaseMapProps extends Omit<CommonMapProps, 'defaultView'> {
   /** 重ねて表示するデータ。配列は useMemo などで同じ参照を保つこと */
   layers: MapLayer[];
   sensors: EngineProps['sensors'];
+  onViewHandleChange?: EngineProps['onViewHandleChange'];
   onFeatureClick?: (event: FeatureClickEvent) => void;
   /** 吹き出しの中身。null を返すと吹き出しを出さない。省略時は name と description を表示する */
   renderPopup?: (event: FeatureClickEvent) => ReactNode;
@@ -75,6 +76,7 @@ export function BaseMap({
   style,
   layers,
   sensors,
+  onViewHandleChange,
   onFeatureClick,
   renderPopup = defaultRenderPopup,
   onMapClick,
@@ -157,6 +159,7 @@ export function BaseMap({
           <Engine
             layers={layers}
             sensors={sensors}
+            onViewHandleChange={onViewHandleChange}
             onBasemapError={() => setBasemapError(true)}
             initialView={pendingView.current ?? lastView.current ?? view ?? defaultView}
             view={view}

@@ -63,6 +63,7 @@ export default function OlMap({
   onPointerMove,
   cursor,
   onBasemapError,
+  onViewHandleChange,
 }: EngineProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<OlMapInstance | null>(null);
@@ -78,6 +79,7 @@ export default function OlMap({
   const cursorRef = useLatest(cursor);
   const initialViewRef = useLatest(initialView);
   const onBasemapErrorRef = useLatest(onBasemapError);
+  const viewHandleRef = useLatest(onViewHandleChange);
 
   // 地図の生成と破棄
   useEffect(() => {
@@ -96,11 +98,24 @@ export default function OlMap({
 
     map.on('loadstart', () => container.setAttribute(MAP_READY_ATTR, 'false'));
     map.on('rendercomplete', () => container.setAttribute(MAP_READY_ATTR, 'true'));
-    map.on('moveend', () => {
+    const reportView = () => {
       const current = readView(olView);
       if (!current) return;
       lastReported.current = current;
       onViewChangeRef.current(current);
+    };
+    map.on('moveend', reportView);
+    viewHandleRef.current?.({
+      read() {
+        const current = readView(olView);
+        return current && { mode: '2d', view: current };
+      },
+      apply(snapshot) {
+        olView.cancelAnimations();
+        // このタブが次に3Dへ戻るときの俯角は、2Dの同期では変更しない。
+        applyView(olView, { ...snapshot.view, pitch: olView.get(PITCH_KEY) });
+        reportView();
+      },
     });
 
     // 上に重なっているレイヤーの地物を優先する（OpenLayers は既定ではクリック位置に近い図形を優先するため、
@@ -210,6 +225,7 @@ export default function OlMap({
     map.addInteraction(translate);
 
     return () => {
+      viewHandleRef.current?.(null);
       if (tileErrorKey) unByKey(tileErrorKey);
       viewport.removeEventListener('contextmenu', handleContextMenu);
       map.dispose();
@@ -226,6 +242,7 @@ export default function OlMap({
     onPointerMoveRef,
     cursorRef,
     onBasemapErrorRef,
+    viewHandleRef,
   ]);
 
   useEffect(() => {
