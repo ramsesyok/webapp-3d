@@ -19,6 +19,28 @@ OpenLayers（2D）と CesiumJS（3D）で、世界地図にセンサーのサン
 
 リポジトリには `mockData/paths/` に経路サンプルが入っています。別のフォルダーを使う場合は起動時に `-paths` で指定できます。フォルダーがない場合は経路一覧が空になり、読み込めないファイルがある場合は一覧にファイル名が表示されます。
 
+### 静的経路の描画を転用する
+
+`frontend/src/flightpath/StaticFlightPath.ts` は、Cesiumの `Scene` と座標配列だけで使える静的経路レイヤーです。
+
+```ts
+const layer = new StaticFlightPath(viewer.scene);
+layer.setPaths([
+  {
+    name: 'サンプル経路',
+    positions: [[139.7, 35.6, 800], [139.8, 35.7, 1200]],
+    color: '#6636b3',
+    width: 3,
+  },
+]);
+// 表示を終えるとき、Viewerを破棄する前に呼ぶ。
+layer.destroy();
+```
+
+`positions` の高さをすべて省略した経路は地表に沿って描きます。高さを指定した経路は `Primitive`、地表の経路は `GroundPolylinePrimitive` にまとめ、Cesiumのワーカーでジオメトリを生成します。`setPaths([])` で全経路を消去できます。
+
+`frontend/src/flightpath/` の `useFlightPaths.ts` が経路ファイルを取得し、`flightPathService.ts` がGeoJSONを座標配列へ変換します。`FlightPathLayer.tsx` が同じ配列を2D地図に登録し、`FlightPathPanel.tsx` がファイル一覧と再読み込みを担当します。
+
 ## 起動
 
 Go 1.24以上、Node.js 22.18以上、3D表示にはWebGL 2対応ブラウザーが必要です。リポジトリのルートで実行します。

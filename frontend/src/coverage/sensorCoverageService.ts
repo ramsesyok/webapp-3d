@@ -1,17 +1,14 @@
-// ============================================================
-// センサ覆域JSON検証（Electron非依存）
-//
-// 【役割】
-//   ユーザーが読み込んだJSONを、Cesium描画層が扱いやすい
-//   SensorCoverageConfig[] に検証・整形する。
-// ============================================================
+// useSensors が取得したJSONを検証し、2D・3Dの描画とパネルが共有する設定に整形する。
+// 取得方法や描画環境を問わず呼び出せるよう、JSON文字列または読み込み済みの値を受け付ける。
 
+/** 経度・緯度は度、高さはWGS 84楕円体からのメートル。 */
 export interface SensorPosition {
   longitude: number;
   latitude: number;
   height: number;
 }
 
+/** 描画色の各チャンネルは0〜1。alpha は0が透明、1が不透明。 */
 export interface SensorCoverageColor {
   red: number;
   green: number;
@@ -19,18 +16,24 @@ export interface SensorCoverageColor {
   alpha: number;
 }
 
+/** 検証後のセンサー1件分。id は一覧の行と3Dの描画オブジェクトを識別する。 */
 export interface SensorCoverageConfig {
   id: string;
   name?: string;
   position: SensorPosition;
+  /** 探知距離（m）。3Dでは球面の半径になる。 */
   range: number;
+  /** 北を0度とする時計回りの中心方位。 */
   bearing: number;
+  /** 水平・垂直方向の開き角（度）。それぞれ中心の両側に半分ずつ広がる。 */
   azimuthAngle: number;
   elevationAngle: number;
+  /** 3Dの覆域に適用する姿勢角（度）。 */
   pitch: number;
   roll: number;
   color: SensorCoverageColor;
   showOutline: boolean;
+  /** 輪郭線の画面上の太さ（px）。省略時の見た目は各描画側で決める。 */
   outlineWidth?: number;
   outlineColor?: SensorCoverageColor;
 }
@@ -56,6 +59,7 @@ const DEFAULT_COLOR: SensorCoverageColor = {
   alpha: 0.35,
 };
 
+/** JSONの構文エラーを、パネルで表示できるメッセージに変換する。 */
 export function parseSensorCoverageJson(text: string): SensorCoverageJson {
   let raw: unknown;
   try {
@@ -66,6 +70,7 @@ export function parseSensorCoverageJson(text: string): SensorCoverageJson {
   return validateSensorCoverageJson(raw);
 }
 
+/** 読み込み済みの値を検証する。行の識別と3D覆域の差し替えに使う id は一意にする。 */
 export function validateSensorCoverageJson(data: unknown): SensorCoverageJson {
   if (!isRecord(data) || !Array.isArray(data['sensors'])) {
     throw new SensorCoverageValidationError('sensors 配列が含まれていません。');
@@ -97,6 +102,7 @@ function validateSensor(value: unknown, index: number): SensorCoverageConfig {
   const bearing = readFiniteNumber(value, 'bearing', index);
   const azimuthAngle = readAngle(value, 'azimuthAngle', index, 0, 360);
   const elevationAngle = readAngle(value, 'elevationAngle', index, 0, 180);
+  // 省略できる姿勢角は0度、輪郭の表示はオンを既定値とする。
   const pitch = readOptionalNumber(value, 'pitch', 0);
   const roll = readOptionalNumber(value, 'roll', 0);
   const color = readColor(value['color']);
@@ -144,6 +150,7 @@ function readPosition(value: unknown, index: number): SensorPosition {
   return { longitude, latitude, height };
 }
 
+/** 塗り色は既定値で補完し、各値を描画で使う0〜1に収める。 */
 function readColor(value: unknown): SensorCoverageColor {
   if (!isRecord(value)) return DEFAULT_COLOR;
   return {
@@ -154,6 +161,7 @@ function readColor(value: unknown): SensorCoverageColor {
   };
 }
 
+/** 輪郭色の省略は描画側で扱う。明示された色はRGBを必須とし、alpha は1で補う。 */
 function readOutlineColor(value: unknown, index: number): SensorCoverageColor | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value)) {

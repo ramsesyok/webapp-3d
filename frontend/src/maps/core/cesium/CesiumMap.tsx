@@ -19,6 +19,7 @@ import {
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { SensorCoveragePrimitive } from '../../../coverage/SensorCoveragePrimitive';
+import { StaticFlightPath } from '../../../flightpath/StaticFlightPath';
 import { useLatest, useRequestedView } from '../engineHooks';
 import { MAP_READY_ATTR, type EngineProps, type MapLayer, type MapView } from '../types';
 import { heightToZoom, normalizeDegrees, zoomToHeight } from '../viewConversion';
@@ -121,6 +122,7 @@ const SETTLE_FRAMES = 2;
 export default function CesiumMap({
   layers,
   sensors,
+  flightPaths,
   initialView,
   view,
   onViewChange,
@@ -136,6 +138,7 @@ export default function CesiumMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer | null>(null);
   const sensorLayerRef = useRef<SensorCoveragePrimitive | null>(null);
+  const flightPathRef = useRef<StaticFlightPath | null>(null);
   /** 表示中の MapLayer → Cesium のデータソース（同じ参照の MapLayer は作り直さない） */
   const sourcesRef = useRef(new Map<MapLayer, DataSource>());
   /** データソースの追加の完了（viewer.dataSources.add は少し後で追加する） */
@@ -178,6 +181,7 @@ export default function CesiumMap({
     });
     viewerRef.current = viewer;
     sensorLayerRef.current = new SensorCoveragePrimitive(viewer.scene);
+    flightPathRef.current = new StaticFlightPath(viewer.scene);
     applyView(viewer, initialViewRef.current);
 
     const reportView = () => {
@@ -237,6 +241,12 @@ export default function CesiumMap({
             }
           : {}),
       };
+    };
+    const pickFeature = (position: Cartesian2) => {
+      const id = viewer.scene.pick(position)?.id;
+      if (entityProperties.has(id)) return featureOf(id);
+      const name = flightPathRef.current?.getPathName(id);
+      return name === undefined ? undefined : { layerId: 'flight-paths', properties: { name } };
     };
     /** 画面上の位置が指す地表の点 [経度, 緯度]。空のときは null */
     const groundAt = (position: Cartesian2): [number, number] | null => {
@@ -299,8 +309,9 @@ export default function CesiumMap({
       const now = performance.now();
       if (now - lastHover < 80) return;
       lastHover = now;
-      const entity = pickEntity(e.endPosition);
-      container.style.cursor = !entity ? '' : heightHandles.has(entity) ? 'ns-resize' : 'pointer';
+      const id = viewer.scene.pick(e.endPosition)?.id;
+      const isFeature = entityProperties.has(id) || flightPathRef.current?.getPathName(id) !== undefined;
+      container.style.cursor = !isFeature ? '' : heightHandles.has(id) ? 'ns-resize' : 'pointer';
     }, ScreenSpaceEventType.MOUSE_MOVE);
 
     handler.setInputAction((e: { position: Cartesian2 }) => {
@@ -309,7 +320,7 @@ export default function CesiumMap({
         return;
       }
       const coordinates = groundAt(e.position);
-      const feature = featureOf(pickEntity(e.position));
+      const feature = pickFeature(e.position);
       if (onMapClickRef.current({ coordinates, feature, x: e.position.x, y: e.position.y })) return;
       onFeatureClickRef.current(feature ? { ...feature, x: e.position.x, y: e.position.y } : null);
     }, ScreenSpaceEventType.LEFT_CLICK);
@@ -319,7 +330,7 @@ export default function CesiumMap({
     handler.setInputAction((e: { position: Cartesian2 }) => {
       onMapContextMenuRef.current({
         coordinates: groundAt(e.position),
-        feature: featureOf(pickEntity(e.position)),
+        feature: pickFeature(e.position),
         x: e.position.x,
         y: e.position.y,
       });
@@ -336,7 +347,8 @@ export default function CesiumMap({
       }
       // 背景地図のタイルと、地物（データソース）の描画の準備がそろったら描画完了とみなす
       const ready = String(
-        viewer.scene.globe.tilesLoaded && shapesReady && staleSourcesRef.current.length === 0,
+        viewer.scene.globe.tilesLoaded && shapesReady && flightPathRef.current?.ready &&
+        staleSourcesRef.current.length === 0,
       );
       if (container.getAttribute(MAP_READY_ATTR) !== ready) {
         container.setAttribute(MAP_READY_ATTR, ready);
@@ -350,6 +362,8 @@ export default function CesiumMap({
       removePostRender();
       sensorLayerRef.current?.destroy();
       sensorLayerRef.current = null;
+      flightPathRef.current?.destroy();
+      flightPathRef.current = null;
       viewer.destroy();
       viewerRef.current = null;
       sourcesRef.current = new Map();
@@ -377,6 +391,11 @@ export default function CesiumMap({
     layer.clear();
     layer.addSensors(sensors);
   }, [sensors]);
+
+  useEffect(() => {
+    containerRef.current!.setAttribute(MAP_READY_ATTR, 'false');
+    flightPathRef.current?.setPaths(flightPaths);
+  }, [flightPaths]);
 
   // 地物を描画。前回と同じ参照の MapLayer はそのまま使う（ドラッグ中の点を作り直さないため）
   useEffect(() => {

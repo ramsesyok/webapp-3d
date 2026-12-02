@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import type { Feature, LineString } from 'geojson';
 import { z } from 'zod';
+import type { FlightPath } from './StaticFlightPath';
 
-type RouteFeature = Feature<LineString, { name: string; stroke: string; 'stroke-width': number }>;
-export type RouteFile = { name: string; routes: RouteFeature[] };
+/** 一覧の1行に相当するファイルと、そのファイルから抽出できた経路。 */
+type FlightPathFile = { name: string; paths: FlightPath[] };
 
+// 描画色はファイル単位で割り当て、同じファイルに含まれる経路は同じ色で描く。
 const colors = ['#6636b3', '#0d6770', '#ad4320', '#24529f'];
 const longitude = z.number().min(-180).max(180);
 const latitude = z.number().min(-90).max(90);
@@ -15,8 +15,9 @@ const collection = z.object({
   unreadable: z.array(z.string()),
 });
 
-function readRoutes(value: unknown, fileName: string, stroke: string): { routes: RouteFeature[]; invalid: boolean } {
-  const routes: RouteFeature[] = [];
+/** GeoJSONの線をたどり、1本ずつ座標列にする。複数の線を含む場合は、有効な線を個別に残す。 */
+function readPaths(value: unknown, fileName: string, color: string): { paths: FlightPath[]; invalid: boolean } {
+  const paths: FlightPath[] = [];
   let invalid = false;
 
   function appendLine(coordinates: unknown, name: string) {
@@ -25,11 +26,7 @@ function readRoutes(value: unknown, fileName: string, stroke: string): { routes:
       invalid = true;
       return;
     }
-    routes.push({
-      type: 'Feature',
-      geometry: { type: 'LineString', coordinates: parsed.data },
-      properties: { name, stroke, 'stroke-width': 3 },
-    });
+    paths.push({ name, positions: parsed.data, color, width: 3 });
   }
 
   function visit(node: unknown, name: string): void {
@@ -39,6 +36,7 @@ function readRoutes(value: unknown, fileName: string, stroke: string): { routes:
         if ('features' in node && Array.isArray(node.features)) node.features.forEach((feature) => visit(feature, name));
         break;
       case 'Feature': {
+        // 地図で表示する経路名は Feature の name を優先し、省略時はファイル名を使う。
         const props = 'properties' in node ? node.properties : null;
         const featureName = props && typeof props === 'object' && 'name' in props && typeof props.name === 'string'
           ? props.name.trim() || name
@@ -61,23 +59,20 @@ function readRoutes(value: unknown, fileName: string, stroke: string): { routes:
   }
 
   visit(value, fileName);
-  return { routes, invalid };
+  return { paths, invalid };
 }
 
-export function useRouteFiles() {
-  return useQuery({
-    queryKey: ['route-files'],
-    queryFn: async ({ signal }) => {
-      const response = await fetch('/map/paths.json', { signal, cache: 'no-cache' });
-      if (!response.ok) throw new Error('経路ファイルを取得できませんでした。');
-      const { files, unreadable } = collection.parse(await response.json());
-      const routeFiles: RouteFile[] = [];
-      files.forEach(({ name, geojson }, index) => {
-        const { routes, invalid } = readRoutes(geojson, name, colors[index % colors.length]);
-        if (invalid || routes.length === 0) unreadable.push(name);
-        if (routes.length) routeFiles.push({ name, routes });
-      });
-      return { routeFiles, unreadable };
-    },
+/**
+ * useFlightPaths が受け取ったレスポンスを、パネルと描画側が扱うデータに変換する。
+ * 一覧はファイル単位にまとめ、警告にはサーバー側の読込エラーと座標の検証結果を合わせる。
+ */
+export function parseFlightPathFiles(data: unknown) {
+  const { files, unreadable } = collection.parse(data);
+  const pathFiles: FlightPathFile[] = [];
+  files.forEach(({ name, geojson }, index) => {
+    const { paths, invalid } = readPaths(geojson, name, colors[index % colors.length]);
+    if (invalid || paths.length === 0) unreadable.push(name);
+    if (paths.length) pathFiles.push({ name, paths });
   });
+  return { files: pathFiles, unreadable };
 }

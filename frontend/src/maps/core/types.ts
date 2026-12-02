@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { FeatureCollection, Geometry } from 'geojson';
 import type { SensorCoverageConfig } from '../../coverage/sensorCoverageService';
+import type { FlightPath } from '../../flightpath/StaticFlightPath';
 import type { MapViewHandle } from './viewSnapshot';
 
 export type MapMode = '2d' | '3d';
@@ -133,6 +134,7 @@ export const MAP_READY_ATTR = 'data-map-ready';
 export interface EngineProps {
   layers: MapLayer[];
   sensors: readonly SensorCoverageConfig[];
+  flightPaths: readonly FlightPath[];
   onViewHandleChange?: (handle: MapViewHandle | null) => void;
   onBasemapError: () => void;
   /** マウント時の表示位置 */

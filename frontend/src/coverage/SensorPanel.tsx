@@ -3,6 +3,10 @@ import { useMap } from '../maps';
 import { sensorColor } from './CoverageLayer';
 import type { useSensors } from './useSensors';
 
+/**
+ * 地図側と共有している useSensors の取得結果を、一覧と読み込み状態として表示する。
+ * 選択時は useMap の共通操作でセンサー位置へ移動し、パネルを閉じるなどの画面側の処理は onSelect に委ねる。
+ */
 export function SensorPanel({ query, onSelect }: { query: ReturnType<typeof useSensors>; onSelect: () => void }) {
   const { focus } = useMap();
 

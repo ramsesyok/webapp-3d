@@ -46,6 +46,7 @@ interface Registration {
 type Register = (id: string, registration: Registration | null) => void;
 
 const CanvasContext = createContext<Register | null>(null);
+const emptyFlightPaths: EngineProps['flightPaths'] = [];
 const OverlayContext = createContext<HTMLElement | null>(null);
 
 export function useMapOverlay() {
@@ -73,6 +74,7 @@ export interface MapCanvasProps {
   /** 地図に重ねるレイヤー部品（PointEditLayer など） */
   children?: ReactNode;
   sensors: EngineProps['sensors'];
+  flightPaths?: EngineProps['flightPaths'];
   /** 地図の初期化後に操作を公開し、エンジンを破棄するときに null を渡す。 */
   onViewHandleChange?: EngineProps['onViewHandleChange'];
   /** 地図の外枠に付ける class。大きさは親要素いっぱいに広がる */
@@ -84,7 +86,8 @@ export interface MapCanvasProps {
  * 地図そのもの。<MapProvider> の中の、画面の地図を置く場所に 1 つ置く。
  * 2D/3D と表示位置は MapProvider が持つので、切り替えても表示位置は引き継がれる
  */
-export function MapCanvas({ children, className, style, sensors, onViewHandleChange }: MapCanvasProps) {
+export function MapCanvas({ children, className, style, sensors, flightPaths = emptyFlightPaths,
+  onViewHandleChange }: MapCanvasProps) {
   const map = useMapContext();
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const [registrations, setRegistrations] = useState<ReadonlyMap<string, Registration>>(new Map());
@@ -129,6 +132,7 @@ export function MapCanvas({ children, className, style, sensors, onViewHandleCha
         }}
         layers={layers}
         sensors={sensors}
+        flightPaths={flightPaths}
         onViewHandleChange={onViewHandleChange}
         cursor={cursor}
         onFeatureClick={(e) => ownerOf(e.layerId)?.onFeatureClick?.(e)}

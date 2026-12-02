@@ -1,8 +1,12 @@
 import { Alert, Box, Button, Divider, List, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
 import { useMap } from '../maps';
-import type { useRouteFiles } from './routeFiles';
+import type { useFlightPaths } from './useFlightPaths';
 
-export function RoutePanel({ query, onSelect }: { query: ReturnType<typeof useRouteFiles>; onSelect: () => void }) {
+/**
+ * 地図と共有する取得結果をファイルごとに表示する。再読み込みの結果は地図にも反映される。
+ * 読み込めなかったファイルがあっても、利用できる経路は一覧に残して警告を併記する。
+ */
+export function FlightPathPanel({ query, onSelect }: { query: ReturnType<typeof useFlightPaths>['query']; onSelect: () => void }) {
   const { focus } = useMap();
   return (
     <Box component="section" aria-labelledby="route-title" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%' }}>
@@ -18,17 +22,18 @@ export function RoutePanel({ query, onSelect }: { query: ReturnType<typeof useRo
           表示できない経路データがあります。{query.data.unreadable.join('、')}
         </Alert>
       )}
-      {query.isSuccess && query.data.routeFiles.length === 0 && (
+      {query.isSuccess && query.data.files.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>mockData/paths に経路の JSON ファイルを置いてください。</Typography>
       )}
       <List dense disablePadding sx={{ overflowY: 'auto' }}>
-        {query.data?.routeFiles.map(({ name, routes }) => (
+        {query.data?.files.map(({ name, paths }) => (
           <ListItemButton key={name} onClick={() => {
-            const [longitude, latitude] = routes[0].geometry.coordinates[0];
+            // パーサーが座標列のあるファイルだけを返すため、先頭経路の始点へ移動できる。
+            const [longitude, latitude] = paths[0].positions[0];
             focus([longitude, latitude], { zoom: 7 });
             onSelect();
           }}>
-            <ListItemText primary={name} secondary={routes.length + ' 本'}
+            <ListItemText primary={name} secondary={paths.length + ' 本'}
               slotProps={{ primary: { sx: { overflowWrap: 'anywhere' } } }} />
           </ListItemButton>
         ))}
