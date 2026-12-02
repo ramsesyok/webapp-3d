@@ -131,6 +131,7 @@ export default function CesiumMap({
   onPointerMove,
   cursor,
   onBasemapError,
+  onViewHandleChange,
 }: EngineProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer | null>(null);
@@ -153,6 +154,7 @@ export default function CesiumMap({
   const cursorRef = useLatest(cursor);
   const initialViewRef = useLatest(initialView);
   const onBasemapErrorRef = useLatest(onBasemapError);
+  const viewHandleRef = useLatest(onViewHandleChange);
 
   // ビューアーの生成と破棄
   useEffect(() => {
@@ -178,10 +180,38 @@ export default function CesiumMap({
     sensorLayerRef.current = new SensorCoveragePrimitive(viewer.scene);
     applyView(viewer, initialViewRef.current);
 
-    const removeMoveEnd = viewer.camera.moveEnd.addEventListener(() => {
+    const reportView = () => {
       const current = readView(viewer);
       lastReported.current = current;
       onViewChangeRef.current(current);
+    };
+    const camera = viewer.camera;
+    const removeMoveEnd = camera.moveEnd.addEventListener(reportView);
+    viewHandleRef.current?.({
+      read() {
+        return {
+          mode: '3d',
+          view: readView(viewer),
+          camera: {
+            position: [camera.positionWC.x, camera.positionWC.y, camera.positionWC.z],
+            direction: [camera.directionWC.x, camera.directionWC.y, camera.directionWC.z],
+            up: [camera.upWC.x, camera.upWC.y, camera.upWC.z],
+          },
+        };
+      },
+      apply(snapshot) {
+        camera.cancelFlight();
+        if (snapshot.mode === '3d') {
+          const { position, direction, up } = snapshot.camera;
+          camera.setView({
+            destination: new Cartesian3(...position),
+            orientation: { direction: new Cartesian3(...direction), up: new Cartesian3(...up) },
+          });
+        } else {
+          applyView(viewer, { ...snapshot.view, pitch: CesiumMath.toDegrees(camera.pitch) });
+        }
+        reportView();
+      },
     });
 
     const pickEntity = (position: Cartesian2): Entity | undefined => {
@@ -314,6 +344,7 @@ export default function CesiumMap({
     });
 
     return () => {
+      viewHandleRef.current?.(null);
       removeImageryError();
       removeMoveEnd();
       removePostRender();
@@ -334,6 +365,7 @@ export default function CesiumMap({
     onPointerMoveRef,
     cursorRef,
     onBasemapErrorRef,
+    viewHandleRef,
   ]);
 
   useEffect(() => {
