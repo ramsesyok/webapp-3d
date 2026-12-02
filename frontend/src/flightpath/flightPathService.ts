@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { FlightPath } from './StaticFlightPath';
 
+/** 一覧の1行に相当するファイルと、そのファイルから抽出できた経路。 */
 type FlightPathFile = { name: string; paths: FlightPath[] };
 
+// 描画色はファイル単位で割り当て、同じファイルに含まれる経路は同じ色で描く。
 const colors = ['#6636b3', '#0d6770', '#ad4320', '#24529f'];
 const longitude = z.number().min(-180).max(180);
 const latitude = z.number().min(-90).max(90);
@@ -13,6 +15,7 @@ const collection = z.object({
   unreadable: z.array(z.string()),
 });
 
+/** GeoJSONの線をたどり、1本ずつ座標列にする。複数の線を含む場合は、有効な線を個別に残す。 */
 function readPaths(value: unknown, fileName: string, color: string): { paths: FlightPath[]; invalid: boolean } {
   const paths: FlightPath[] = [];
   let invalid = false;
@@ -33,6 +36,7 @@ function readPaths(value: unknown, fileName: string, color: string): { paths: Fl
         if ('features' in node && Array.isArray(node.features)) node.features.forEach((feature) => visit(feature, name));
         break;
       case 'Feature': {
+        // 地図で表示する経路名は Feature の name を優先し、省略時はファイル名を使う。
         const props = 'properties' in node ? node.properties : null;
         const featureName = props && typeof props === 'object' && 'name' in props && typeof props.name === 'string'
           ? props.name.trim() || name
@@ -58,6 +62,10 @@ function readPaths(value: unknown, fileName: string, color: string): { paths: Fl
   return { paths, invalid };
 }
 
+/**
+ * useFlightPaths が受け取ったレスポンスを、パネルと描画側が扱うデータに変換する。
+ * 一覧はファイル単位にまとめ、警告にはサーバー側の読込エラーと座標の検証結果を合わせる。
+ */
 export function parseFlightPathFiles(data: unknown) {
   const { files, unreadable } = collection.parse(data);
   const pathFiles: FlightPathFile[] = [];

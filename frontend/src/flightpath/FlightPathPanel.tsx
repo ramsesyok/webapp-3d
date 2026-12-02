@@ -2,6 +2,10 @@ import { Alert, Box, Button, Divider, List, ListItemButton, ListItemText, Stack,
 import { useMap } from '../maps';
 import type { useFlightPaths } from './useFlightPaths';
 
+/**
+ * 地図と共有する取得結果をファイルごとに表示する。再読み込みの結果は地図にも反映される。
+ * 読み込めなかったファイルがあっても、利用できる経路は一覧に残して警告を併記する。
+ */
 export function FlightPathPanel({ query, onSelect }: { query: ReturnType<typeof useFlightPaths>['query']; onSelect: () => void }) {
   const { focus } = useMap();
   return (
@@ -24,6 +28,7 @@ export function FlightPathPanel({ query, onSelect }: { query: ReturnType<typeof 
       <List dense disablePadding sx={{ overflowY: 'auto' }}>
         {query.data?.files.map(({ name, paths }) => (
           <ListItemButton key={name} onClick={() => {
+            // パーサーが座標列のあるファイルだけを返すため、先頭経路の始点へ移動できる。
             const [longitude, latitude] = paths[0].positions[0];
             focus([longitude, latitude], { zoom: 7 });
             onSelect();

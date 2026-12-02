@@ -1,16 +1,7 @@
-// ============================================================
-// センサ覆域描画モジュール（Cesium Primitive API / Electron非依存）
-//
-// 【頂点生成の考え方】
-//   センサ位置を原点とするローカルENU座標系で、最大探知距離 range の
-//   球面パッチを azimuthSegments × elevationSegments に分割する。
-//   球面パッチの外周をセンサ中心へ三角形ファンで接続し、中心点を含む
-//   閉じた3Dボリュームとして描画する。
-//
-//   body座標では +Y を中心方位（北基準で bearing=0）として生成し、
-//   heading(bearing), pitch, roll を適用してから
-//   Transforms.eastNorthUpToFixedFrame(position) で地球固定座標へ変換する。
-// ============================================================
+// SensorCoverageConfig を受け取り、CesiumのSceneに立体覆域を描く。
+// 探知距離を半径とする球面の一部を格子に分け、その外周をセンサー位置につないで立体を閉じる。
+// 頂点は +Y を正面とするセンサー座標で作り、姿勢を反映したローカルENU座標（東・北・上）を経て、
+// Cesiumで描画できる地球固定座標に変換する。
 
 import {
   ArcType,
@@ -34,6 +25,7 @@ import {
 } from 'cesium';
 import type { SensorCoverageConfig } from './sensorCoverageService';
 
+/** 球面の分割数。増やすと滑らかになり、メッシュの頂点と輪郭の線分が増える。 */
 export interface SensorCoveragePrimitiveOptions {
   azimuthSegments?: number;
   elevationSegments?: number;
@@ -54,6 +46,10 @@ const DEFAULT_AZIMUTH_SEGMENTS = 24;
 const DEFAULT_ELEVATION_SEGMENTS = 12;
 const DEG_TO_RAD = Math.PI / 180;
 
+/**
+ * センサーIDごとに塗りと輪郭のPrimitiveを管理する。
+ * CesiumMap は設定の変更時に clear と addSensors を呼び、Viewer の破棄前に destroy を呼ぶ。
+ */
 export class SensorCoveragePrimitive {
   private scene: Scene | null;
   private readonly primitives: Map<string, SensorPrimitiveEntry>;
@@ -78,6 +74,7 @@ export class SensorCoveragePrimitive {
     }
   }
 
+  /** 覆域を追加する。同じIDがあれば、塗りと輪郭を新しい設定で置き換える。 */
   addSensor(sensor: SensorCoverageConfig): void {
     const scene = this.alive();
     if (!sensor?.id) return;
@@ -97,6 +94,7 @@ export class SensorCoveragePrimitive {
       },
     });
 
+    // 生成済みの三角形メッシュを同期で渡す。3D覆域は表示専用なのでピッキングを無効にする。
     const solid = new Primitive({
       geometryInstances: solidInstance,
       appearance: new PerInstanceColorAppearance({
@@ -116,7 +114,7 @@ export class SensorCoveragePrimitive {
       const outlineColor = rgba
         ? new Color(rgba.red, rgba.green, rgba.blue, rgba.alpha)
         : color.withAlpha(Math.min(1, color.alpha + 0.45));
-      // ポリラインで画面上の線幅を指定し、各頂点は覆域のメッシュに合わせる。
+      // ArcType.NONE で地球に沿う補間を省き、ポリラインをメッシュの辺に合わせる。
       const geometryInstances = this.buildOutlinePaths(mesh.positions).map((positions) => new GeometryInstance({
         geometry: new PolylineGeometry({
           positions,
@@ -150,6 +148,7 @@ export class SensorCoveragePrimitive {
     return true;
   }
 
+  /** 描画オブジェクトをSceneから外し、次の設定を同じインスタンスに追加できるようにする。 */
   clear(): void {
     const scene = this.alive();
     for (const entry of this.primitives.values()) {
@@ -159,6 +158,7 @@ export class SensorCoveragePrimitive {
     this.primitives.clear();
   }
 
+  /** Sceneの破棄前に呼び、管理している描画オブジェクトとSceneへの参照を解放する。 */
   destroy(): void {
     if (!this.scene) return;
     this.clear();
@@ -176,6 +176,7 @@ export class SensorCoveragePrimitive {
     const elevationStart = -sensor.elevationAngle * 0.5 * DEG_TO_RAD;
     const elevationEnd = sensor.elevationAngle * 0.5 * DEG_TO_RAD;
 
+    // 頂点0をセンサー位置に割り当て、残りに方位角・仰角の格子を並べる。
     const center = Matrix4.multiplyByPoint(enuToFixed, Cartesian3.ZERO, new Cartesian3());
     const positions: Cartesian3[] = [center];
     const flatPositions: number[] = [center.x, center.y, center.z];
@@ -206,8 +207,7 @@ export class SensorCoveragePrimitive {
   private createRotatedLocalPoint(sensor: SensorCoverageConfig, azimuth: number, elevation: number): Cartesian3 {
     const range = sensor.range;
 
-    // 指定式と同じ北基準角度系。ここでは中心方位を +Y とした body 座標で作り、
-    // 後段の bearing 回転で ENU の北基準方位へ向ける。
+    // センサー座標では +X が右、+Y が正面、+Z が上。角度は格子の中心を基準にする。
     const xRight = range * Math.cos(elevation) * Math.sin(azimuth);
     const yForward = range * Math.cos(elevation) * Math.cos(azimuth);
     const zUp = range * Math.sin(elevation);
@@ -216,6 +216,7 @@ export class SensorCoveragePrimitive {
     const roll = sensor.roll * DEG_TO_RAD;
     const bearing = sensor.bearing * DEG_TO_RAD;
 
+    // ピッチ、ロール、北を基準とした時計回りの方位の順に回転し、ENU座標を求める。
     const cosPitch = Math.cos(pitch);
     const sinPitch = Math.sin(pitch);
     const pitchedY = yForward * cosPitch - zUp * sinPitch;
@@ -237,6 +238,7 @@ export class SensorCoveragePrimitive {
   private buildTriangleIndices(): number[] {
     const indices: number[] = [];
 
+    // 球面の格子1マスを2枚の三角形に分ける。
     for (let azIndex = 0; azIndex < this.azimuthSegments; azIndex += 1) {
       for (let elIndex = 0; elIndex < this.elevationSegments; elIndex += 1) {
         const a = this.gridIndex(azIndex, elIndex);
@@ -247,6 +249,7 @@ export class SensorCoveragePrimitive {
       }
     }
 
+    // 格子の四辺を頂点0につなぐ三角形で、立体の側面を閉じる。
     for (let elIndex = 0; elIndex < this.elevationSegments; elIndex += 1) {
       indices.push(0, this.gridIndex(0, elIndex + 1), this.gridIndex(0, elIndex));
       indices.push(0, this.gridIndex(this.azimuthSegments, elIndex), this.gridIndex(this.azimuthSegments, elIndex + 1));
@@ -260,6 +263,7 @@ export class SensorCoveragePrimitive {
     return indices;
   }
 
+  /** 球面の格子線とセンサー位置から四隅への線に、塗りと同じ頂点を使う。 */
   private buildOutlinePaths(positions: Cartesian3[]): Cartesian3[][] {
     const paths: Cartesian3[][] = [];
 
